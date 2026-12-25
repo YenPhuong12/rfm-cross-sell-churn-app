@@ -1,4 +1,4 @@
-"""TAB 1 – TỔNG QUAN DOANH NGHIỆP (chỉ số tổng hợp, không có thông tin từng khách hàng)."""
+#TAB 1 – TỔNG QUAN DOANH NGHIỆP (chỉ số tổng hợp, không có thông tin từng khách hàng).
 import numpy as np
 import streamlit as st
 import matplotlib.pyplot as plt
@@ -8,19 +8,19 @@ from ham_chung import (tinh_kpi, khoang_cach_mua_lai, xu_huong_theo_thang, co_ca
                         tong_hop_nhom_hang, top_san_pham, the_kpi_html, tieu_de_khoi_html, dinh_dang_bieu_do,
                         vn, MAU_VAI_TRO, TEN_VAI_TRO, BANG_MAU)
 def khung():
-    """Khung trắng bo góc chứa một biểu đồ (dùng st.container có viền, bản Streamlit cũ thì bỏ viền)."""
+    #Khung trắng bo góc chứa một biểu đồ (dùng st.container có viền, bản Streamlit cũ thì bỏ viền).
     try:
         return st.container(border=True)
     except TypeError:
         return st.container()
 def hien_bang(bang):
-    """Hiển thị bảng full chiều rộng, ẩn cột chỉ số; tương thích nhiều phiên bản Streamlit."""
+    #Hiển thị bảng full chiều rộng, ẩn cột chỉ số; tương thích nhiều phiên bản Streamlit.
     try:
         st.dataframe(bang, hide_index=True, width="stretch")
     except Exception:
         st.dataframe(bang, hide_index=True, use_container_width=True)
 def hien_thi(df, rfm):
-    # ---------------- Bộ lọc ----------------
+    #Bộ lọc
     c1, c2, c3 = st.columns(3)
     thang = c1.selectbox("Thời gian", ["Tất cả"] + sorted(df["year_month"].unique().tolist()))
     nhom_hang = c2.selectbox("Nhóm hàng", ["Tất cả"] + sorted(df["item_type"].unique().tolist()))
@@ -36,7 +36,7 @@ def hien_thi(df, rfm):
     if len(du_lieu) == 0:
         st.warning("Không có dữ liệu cho bộ lọc đã chọn. Hãy chọn lại.")
         return
-    # ---------------- Hàng thẻ KPI ----------------
+    #Hàng thẻ KPI
     kpi = tinh_kpi(du_lieu)
     vai_tro = co_cau_vai_tro(du_lieu)
     ty_tb = vai_tro.get("device", 0) / vai_tro.sum() * 100
@@ -50,7 +50,7 @@ def hien_thi(df, rfm):
             ("Tháng bán tốt nhất", xu_huong_theo_thang(du_xu_huong)["doanh_thu"].idxmax()[5:], "Theo doanh thu", "ngoc")]
     for cot, (nhan, gia_tri, ghi_chu, mau) in zip(st.columns(6), the):
         cot.markdown(the_kpi_html(nhan, gia_tri, ghi_chu, mau), unsafe_allow_html=True)
-    # ---------------- Hàng 1: xu hướng + cơ cấu vai trò ----------------
+    #Hàng 1: xu hướng + cơ cấu vai trò 
     uu = rfm[(rfm["nhom"] == "Có nguy cơ rời bỏ") & (rfm["M"] >= rfm["M"].quantile(0.75))]
     st.info(f"**Việc cần làm:** (1) liên hệ {vn(len(uu))} khách chi tiêu cao có nguy cơ rời bỏ; (2) gợi ý phụ kiện ngay khi khách đặt thiết bị; (3) nhắc khách mới quay lại sau khoảng 2 tuần.")
     a, b = st.columns([2, 1])
@@ -89,7 +89,7 @@ def hien_thi(df, rfm):
                     loc="lower center", bbox_to_anchor=(0.5, -0.12), frameon=False, fontsize=9)
         st.pyplot(fig)
         plt.close(fig)
-    # ---------------- Hàng 2: thương hiệu + nhóm hàng ----------------
+    #Hàng 2: thương hiệu + nhóm hàng
     a, b = st.columns(2)
     with a, khung():
         st.markdown(tieu_de_khoi_html("Cơ cấu doanh thu theo thương hiệu (Top 8)", "Triệu USD, bỏ nhóm chưa rõ hãng"), unsafe_allow_html=True)
@@ -118,7 +118,7 @@ def hien_thi(df, rfm):
         dinh_dang_bieu_do(ax, "x")
         st.pyplot(fig)
         plt.close(fig)
-    # ---------------- Hàng 3: so sánh hiệu quả danh mục + bảng ----------------
+    #Hàng 3: so sánh hiệu quả danh mục + bảng
     a, b = st.columns([3, 2])
     with a, khung():
         st.markdown(tieu_de_khoi_html("So sánh hiệu quả theo danh mục", "Tỷ trọng doanh thu so với tỷ trọng số lượng (%): cột doanh thu dài hơn nghĩa là mặt hàng giá trị cao"), unsafe_allow_html=True)
