@@ -1,16 +1,12 @@
-"""HAM_CHUNG.PY – các hàm dùng chung cho toàn bộ ứng dụng. Gồm: đọc dữ liệu, KPI, RFM, gợi ý mua kèm, dự báo,
-các hàm TỔNG HỢP cấp doanh nghiệp (không lộ user_id) và vài hàm giao diện dùng chung. File này KHÔNG import streamlit."""
 import pandas as pd
 import numpy as np
 
-NGAY_THAM_CHIEU = pd.Timestamp("2020-11-22")      # sau ngày cuối của dữ liệu (21/11/2020)
+NGAY_THAM_CHIEU = pd.Timestamp("2020-11-22")      
 COT_BAT_BUOC = ["order_id", "user_id", "product_id", "order_time", "order_date", "year_month",
                 "revenue", "quantity", "brand", "item_type", "role"]
 
 
 def tai_du_lieu(duong_dan="kz_office_clean.csv"):
-    """Đọc file dữ liệu sạch. ID phải đọc dạng chuỗi (str) để không bị làm tròn.
-    Lỗi thiếu file, thiếu cột hoặc sai kiểu được báo bằng thông điệp dễ hiểu."""
     try:
         cot_co = pd.read_csv(duong_dan, nrows=0).columns
     except FileNotFoundError:
@@ -34,9 +30,9 @@ def tai_du_lieu(duong_dan="kz_office_clean.csv"):
     return df
 
 
-# ======================= TÍNH NĂNG 1: DASHBOARD =======================
+#TÍNH NĂNG 1: DASHBOARD
 def tinh_don_hang(du_lieu):
-    """Gộp các dòng sản phẩm thành bảng mỗi dòng = 1 đơn hàng."""
+    #Gộp các dòng sản phẩm thành bảng mỗi dòng = 1 đơn hàng.
     return du_lieu.groupby("order_id").agg(
         user_id=("user_id", "first"),
         order_date=("order_date", "first"),
@@ -45,7 +41,7 @@ def tinh_don_hang(du_lieu):
 
 
 def tinh_kpi(du_lieu):
-    """Các chỉ số tổng quan cho Dashboard."""
+    #Các chỉ số tổng quan cho Dashboard.
     don = tinh_don_hang(du_lieu)
     return {
         "tong_doanh_thu": du_lieu["revenue"].sum(),
@@ -57,14 +53,14 @@ def tinh_kpi(du_lieu):
 
 
 def khoang_cach_mua_lai(du_lieu):
-    """Số ngày giữa hai đơn liên tiếp của cùng một khách (chỉ tính các đơn khác ngày)."""
+    #Số ngày giữa hai đơn liên tiếp của cùng một khách (chỉ tính các đơn khác ngày).
     don = tinh_don_hang(du_lieu).sort_values(["user_id", "order_date"])
     don["khoang_cach"] = don.groupby("user_id")["order_date"].diff().dt.days
     kc = don["khoang_cach"].dropna()
     return kc[kc > 0]
 
 
-# ======================= TÍNH NĂNG 2: RFM =======================
+#TÍNH NĂNG 2: RFM 
 GOI_Y_CHAM_SOC = {
     "VIP": "Chăm sóc riêng: ưu đãi độc quyền, người phụ trách riêng, mời dùng thử sản phẩm mới.",
     "Trung thành": "Ưu đãi riêng, tích điểm, mời dùng thử sản phẩm mới của hãng họ hay mua.",
@@ -76,24 +72,23 @@ THU_TU_NHOM = ["Có nguy cơ rời bỏ", "Tiềm năng", "Trung thành", "Lâu 
 
 
 def tinh_rfm(du_lieu, ngay_tham_chieu=NGAY_THAM_CHIEU):
-    """Tính R, F, M cho từng khách, chấm điểm 1-5 và chia nhóm.
-    Cột canh_bao KHÔNG tính ở đây: nguồn duy nhất là mô hình dự báo (xem gan_canh_bao)."""
+    #Tính R, F, M cho từng khách, chấm điểm 1-5 và chia nhóm.
     u = du_lieu.groupby("user_id").agg(
         lan_mua_cuoi=("order_date", "max"),
         F=("order_id", "nunique"),            # Frequency: số đơn hàng
         M=("revenue", "sum"),                 # Monetary: tổng tiền đã chi
     )
     u["R"] = (ngay_tham_chieu - u["lan_mua_cuoi"]).dt.days     # Recency: số ngày chưa quay lại
-    # Chấm điểm 1-5 (5 là tốt nhất); rank(method="first") giúp chia đều dù có nhiều giá trị trùng nhau
+    #Chấm điểm 1-5 (5 là tốt nhất); rank(method="first") giúp chia đều dù có nhiều giá trị trùng nhau
     u["R_diem"] = pd.qcut(u["R"].rank(method="first"), 5, labels=[5, 4, 3, 2, 1]).astype(int)
     u["M_diem"] = pd.qcut(u["M"].rank(method="first"), 5, labels=[1, 2, 3, 4, 5]).astype(int)
-    # F: phần lớn khách chỉ mua 1 đơn nên chia ngưỡng thủ công
+    #F: phần lớn khách chỉ mua 1 đơn nên chia ngưỡng thủ công
     u["F_diem"] = pd.cut(u["F"], [0, 1, 2, 3, 5, np.inf], labels=[1, 2, 3, 4, 5]).astype(int)
-    # Chia 4 nhóm theo luật (ngưỡng 90 và 180 ngày)
+    #Chia 4 nhóm theo luật (ngưỡng 90 và 180 ngày)
     dieu_kien = [u["R"] > 180, u["R"] > 90, u["F"] >= 3]
     ten_nhom = ["Lâu chưa quay lại", "Có nguy cơ rời bỏ", "Trung thành"]
     u["nhom"] = np.select(dieu_kien, ten_nhom, default="Tiềm năng")
-    # Nhãn con VIP: Trung thành, điểm R từ 4 và điểm M = 5
+    #Nhãn con VIP: Trung thành, điểm R từ 4 và điểm M = 5
     u["nhom_chi_tiet"] = np.where((u["nhom"] == "Trung thành") & (u["R_diem"] >= 4) & (u["M_diem"] == 5),
                                   "VIP", u["nhom"])
     u["goi_y_cham_soc"] = u["nhom_chi_tiet"].map(GOI_Y_CHAM_SOC)
@@ -101,7 +96,7 @@ def tinh_rfm(du_lieu, ngay_tham_chieu=NGAY_THAM_CHIEU):
 
 
 def kiem_chung_nhom(du_lieu, ngay_cat="2020-09-30"):
-    """Kiểm chứng: tính RFM tại ngày cắt, rồi xem nhóm nào quay lại mua sau đó."""
+    #Kiểm chứng: tính RFM tại ngày cắt, rồi xem nhóm nào quay lại mua sau đó.
     ngay_cat = pd.Timestamp(ngay_cat)
     qua_khu = du_lieu[du_lieu["order_date"] <= ngay_cat]
     tuong_lai = du_lieu[du_lieu["order_date"] > ngay_cat]
@@ -110,10 +105,9 @@ def kiem_chung_nhom(du_lieu, ngay_cat="2020-09-30"):
     return u
 
 
-# ======================= TÍNH NĂNG 3: GỢI Ý MUA KÈM (theo nhóm hàng) =======================
+#TÍNH NĂNG 3: GỢI Ý MUA KÈM (theo nhóm hàng)
 def tinh_luat(du_lieu, khoa="order_id", so_chung_toi_thieu=20):
-    """Tính support, confidence, lift cho từng cặp loại hàng.
-    khoa = "order_id": mua cùng một đơn;   khoa = "user_id": mua trong lịch sử của cùng một khách."""
+    #Tính support, confidence, lift cho từng cặp loại hàng (khoa = "order_id": mua cùng một đơn;   khoa = "user_id": mua trong lịch sử của cùng một khách).
     gio = du_lieu.drop_duplicates([khoa, "item_type"])[[khoa, "item_type", "role"]]
     vai_tro = gio.drop_duplicates("item_type").set_index("item_type")["role"]
     tong = gio[khoa].nunique()
@@ -132,7 +126,7 @@ def tinh_luat(du_lieu, khoa="order_id", so_chung_toi_thieu=20):
 
 
 def nhan_lift(lift):
-    """Diễn giải lift: lift > 1 nghĩa là hai món được mua cùng nhau nhiều hơn mức ngẫu nhiên."""
+    #Diễn giải lift: lift > 1 nghĩa là hai món được mua cùng nhau nhiều hơn mức ngẫu nhiên.
     if lift >= 1.5:
         return "Liên quan mạnh"
     if lift >= 1:
@@ -141,7 +135,7 @@ def nhan_lift(lift):
 
 
 def goi_y(luat, loai_hang, n=5):
-    """Top n phụ kiện thường được mua kèm với một loại hàng (xếp theo confidence)."""
+    #Top n phụ kiện thường được mua kèm với một loại hàng (xếp theo confidence).
     kq = luat[(luat["item_type_a"] == loai_hang) & (luat["vai_tro_b"] == "accessory")]
     kq = kq.sort_values("confidence", ascending=False).head(n)
     kq = kq[["item_type_b", "so_chung", "confidence", "lift"]].rename(columns={"item_type_b": "phu_kien_goi_y"})
@@ -150,8 +144,7 @@ def goi_y(luat, loai_hang, n=5):
 
 
 def danh_gia_hit_rate(du_lieu, ngay_cat="2020-09-30"):
-    """Đánh giá gợi ý phụ kiện theo thời gian: học luật từ dữ liệu ĐẾN ngày cắt, rồi xem khách có mua
-    loại phụ kiện MỚI SAU ngày cắt hay không. hit@k = tỷ lệ khách có ít nhất 1 gợi ý trúng."""
+    #Đánh giá gợi ý phụ kiện theo thời gian: học luật từ dữ liệu ĐẾN ngày cắt, rồi xem khách có mua loại phụ kiện MỚI SAU ngày cắt hay không. hit@k = tỷ lệ khách có ít nhất 1 gợi ý trúng.
     ngay_cat = pd.Timestamp(ngay_cat)
     qua_khu = du_lieu[du_lieu["order_date"] <= ngay_cat]
     tuong_lai = du_lieu[du_lieu["order_date"] > ngay_cat]
@@ -189,10 +182,9 @@ def danh_gia_hit_rate(du_lieu, ngay_cat="2020-09-30"):
     return kq
 
 
-# ======================= TÍNH NĂNG 4: DỰ BÁO NGUY CƠ RỜI BỎ =======================
+#TÍNH NĂNG 4: DỰ BÁO NGUY CƠ RỜI BỎ
 def huan_luyen_du_bao(du_lieu, ngay_cat="2020-09-30", so_ngay=52, ty_le_test=0.3, seed=42):
-    """Dự báo xác suất khách QUAY LẠI mua trong `so_ngay` ngày sau `ngay_cat`.
-    Xác suất càng thấp thì nguy cơ rời bỏ càng cao. Đầu vào: R, F, M (lấy logarit)."""
+    #Dự báo xác suất khách QUAY LẠI mua trong `so_ngay` ngày sau `ngay_cat`. Xác suất càng thấp thì nguy cơ rời bỏ càng cao. Đầu vào: R, F, M (lấy logarit).
     from sklearn.linear_model import LogisticRegression
     from sklearn.model_selection import train_test_split
     from sklearn.preprocessing import StandardScaler
@@ -211,7 +203,7 @@ def huan_luyen_du_bao(du_lieu, ngay_cat="2020-09-30", so_ngay=52, ty_le_test=0.3
     p_te = bang.loc[X_te.index, "p_quay_lai"]
     auc = roc_auc_score(y_te, p_te)
     fpr, tpr, _ = roc_curve(y_te, p_te)
-    # Chia 2 mức bằng nhau theo xác suất (nửa thấp hơn = nguy cơ CAO)
+    #Chia 2 mức bằng nhau theo xác suất (nửa thấp hơn = nguy cơ CAO)
     bang["muc_nguy_co"] = pd.qcut(bang["p_quay_lai"].rank(method="first"), 2, labels=["CAO", "THẤP"]).astype(str)
     bang["diem_uu_tien"] = (1 - bang["p_quay_lai"]) * bang["M"]       # nguy cơ rời bỏ × tổng chi
     bang["tap"] = np.where(bang.index.isin(X_te.index), "kiem_tra", "huan_luyen")
@@ -220,12 +212,12 @@ def huan_luyen_du_bao(du_lieu, ngay_cat="2020-09-30", so_ngay=52, ty_le_test=0.3
 
 
 def cham_diem_moc_moi(du_lieu, ket_qua, ngay="2020-11-21"):
-    """Dùng mô hình đã huấn luyện để chấm điểm khách tại một ngày mới (chưa biết kết quả tương lai)."""
+    #Dùng mô hình đã huấn luyện để chấm điểm khách tại một ngày mới (chưa biết kết quả tương lai).
     ngay = pd.Timestamp(ngay)
     bang = tinh_rfm(du_lieu[du_lieu["order_date"] <= ngay], ngay)
     X = np.log1p(bang[["R", "F", "M"]])
     bang["p_quay_lai"] = ket_qua["mo_hinh"].predict_proba(ket_qua["chuan_hoa"].transform(X))[:, 1]
-    # dùng cùng ngưỡng xác suất của mốc kiểm chứng để mức nguy cơ so sánh được giữa hai mốc
+    #dùng cùng ngưỡng xác suất của mốc kiểm chứng để mức nguy cơ so sánh được giữa hai mốc
     p_ref = ket_qua["bang"]["p_quay_lai"]
     bang["muc_nguy_co"] = np.where(bang["p_quay_lai"] <= p_ref.median(), "CAO", "THẤP")
     bang["diem_uu_tien"] = (1 - bang["p_quay_lai"]) * bang["M"]
@@ -233,7 +225,7 @@ def cham_diem_moc_moi(du_lieu, ket_qua, ngay="2020-11-21"):
 
 
 def gan_canh_bao(rfm, bang_du_bao):
-    """NGUỒN DUY NHẤT của cột canh_bao: mức nguy cơ do mô hình dự báo."""
+    #NGUỒN DUY NHẤT của cột canh_bao: mức nguy cơ do mô hình dự báo.
     r = rfm.copy()
     muc = bang_du_bao["muc_nguy_co"].reindex(r.index)
     r["canh_bao"] = np.where(muc == "CAO", "CAO", "Không")
@@ -241,7 +233,7 @@ def gan_canh_bao(rfm, bang_du_bao):
 
 
 def danh_sach_nguy_co_cao(bang_du_bao, rfm, ty_le_top=0.1):
-    """Lọc khách muc_nguy_co == "CAO", xếp giảm dần theo diem_uu_tien, giữ top ty_le_top (0.1 = 10%)."""
+    #Lọc khách muc_nguy_co == "CAO", xếp giảm dần theo diem_uu_tien, giữ top ty_le_top (0.1 = 10%).
     cao = bang_du_bao[bang_du_bao["muc_nguy_co"] == "CAO"].sort_values("diem_uu_tien", ascending=False)
     cao = cao.head(int(np.ceil(len(cao) * ty_le_top)))
     ds = rfm.loc[cao.index, ["nhom_chi_tiet", "R", "F", "M"]].copy()
@@ -251,29 +243,27 @@ def danh_sach_nguy_co_cao(bang_du_bao, rfm, ty_le_top=0.1):
     return ds.rename_axis("user_id").reset_index()
 
 
-# =================================================================
 # TỔNG HỢP CẤP DOANH NGHIỆP (chỉ trả về số liệu gộp, KHÔNG có user_id)
-# =================================================================
 def xu_huong_theo_thang(du_lieu):
-    """Doanh thu (triệu USD) và số đơn theo từng tháng."""
+    #Doanh thu (triệu USD) và số đơn theo từng tháng.
     g = du_lieu.groupby("year_month").agg(doanh_thu=("revenue", "sum"), so_don=("order_id", "nunique"))
     g["doanh_thu"] = g["doanh_thu"] / 1e6
     return g
 
 
 def co_cau_vai_tro(du_lieu):
-    """Doanh thu (triệu USD) của thiết bị chính (device) và phụ kiện (accessory)."""
+    #Doanh thu (triệu USD) của thiết bị chính (device) và phụ kiện (accessory).
     return du_lieu.groupby("role")["revenue"].sum() / 1e6
 
 
 def co_cau_thuong_hieu(du_lieu, top_n=8):
-    """Top thương hiệu theo doanh thu (triệu USD), bỏ nhóm unknown."""
+    #Top thương hiệu theo doanh thu (triệu USD), bỏ nhóm unknown.
     h = du_lieu[du_lieu["brand"] != "unknown"].groupby("brand")["revenue"].sum().sort_values(ascending=False)
     return h.head(top_n) / 1e6
 
 
 def tong_hop_nhom_hang(du_lieu):
-    """Bảng tóm tắt theo nhóm hàng: số lượng, doanh thu, giá trung bình, tỷ trọng."""
+    #Bảng tóm tắt theo nhóm hàng: số lượng, doanh thu, giá trung bình, tỷ trọng.
     t = du_lieu.groupby(["item_type", "role"]).agg(so_luong=("quantity", "sum"), doanh_thu=("revenue", "sum")).reset_index()
     t["gia_tb"] = t["doanh_thu"] / t["so_luong"]
     t["ty_trong_so_luong"] = t["so_luong"] / t["so_luong"].sum() * 100
@@ -282,14 +272,14 @@ def tong_hop_nhom_hang(du_lieu):
 
 
 def top_san_pham(du_lieu, n=5):
-    """Top sản phẩm bán chạy (theo mã sản phẩm, không liên quan đến khách hàng)."""
+    #Top sản phẩm bán chạy (theo mã sản phẩm, không liên quan đến khách hàng).
     return (du_lieu.groupby(["product_id", "brand", "item_type"])
             .agg(so_luong=("quantity", "sum"), doanh_thu=("revenue", "sum"))
             .sort_values("so_luong", ascending=False).head(n).reset_index())
 
 
 def tom_tat_phan_khuc(rfm):
-    """Mỗi nhóm RFM: số khách, tỷ trọng khách, doanh thu, tỷ trọng doanh thu, R/F/M trung bình."""
+    #Mỗi nhóm RFM: số khách, tỷ trọng khách, doanh thu, tỷ trọng doanh thu, R/F/M trung bình.
     g = rfm.groupby("nhom").agg(so_khach=("F", "size"), doanh_thu=("M", "sum"),
                                 R_tb=("R", "mean"), F_tb=("F", "mean"), M_tb=("M", "mean"))
     g["ty_trong_khach"] = g["so_khach"] / g["so_khach"].sum() * 100
@@ -298,39 +288,39 @@ def tom_tat_phan_khuc(rfm):
 
 
 def phan_bo_canh_bao(rfm):
-    """Số khách theo (nhóm RFM × mức cảnh báo)."""
+    #Số khách theo (nhóm RFM × mức cảnh báo).
     t = pd.crosstab(rfm["nhom"], rfm["canh_bao"])
     return t.reindex(index=THU_TU_NHOM, columns=["CAO", "Không"]).fillna(0).astype(int)
 
 
 def tom_tat_canh_bao(rfm):
-    """Tỷ lệ khách cảnh báo CAO và phần tổng chi mà họ chiếm."""
+    #Tỷ lệ khách cảnh báo CAO và phần tổng chi mà họ chiếm.
     cao = rfm["canh_bao"] == "CAO"
     return {"so_khach_cao": int(cao.sum()), "ty_le_khach_cao": float(cao.mean()),
             "ty_trong_chi_cao": float(rfm.loc[cao, "M"].sum() / rfm["M"].sum())}
 
 
 def ty_le_quay_lai_theo_nhom(du_lieu, ngay_cat="2020-09-30"):
-    """Kiểm chứng: tỷ lệ khách thật sự quay lại sau ngày cắt, theo nhóm RFM; kèm tỷ lệ chung."""
+    #Kiểm chứng: tỷ lệ khách thật sự quay lại sau ngày cắt, theo nhóm RFM; kèm tỷ lệ chung.
     b = kiem_chung_nhom(du_lieu, ngay_cat)
     return b.groupby("nhom")["quay_lai"].mean().reindex(THU_TU_NHOM), float(b["quay_lai"].mean())
 
 
 def ma_tran_mua_kem(luat, chi_so="confidence"):
-    """Ma trận thiết bị chính (hàng) × phụ kiện (cột) cho một chỉ số (confidence hoặc lift)."""
+    #Ma trận thiết bị chính (hàng) × phụ kiện (cột) cho một chỉ số (confidence hoặc lift).
     r = luat[(luat["vai_tro_a"] == "device") & (luat["vai_tro_b"] == "accessory")]
     return r.pivot(index="item_type_a", columns="item_type_b", values=chi_so).fillna(0)
 
 
 def combo_manh_nhat(luat, n=6, so_chung_toi_thieu=30):
-    """Các cặp thiết bị → phụ kiện có lift cao nhất (n=None: lấy tất cả cặp đủ điều kiện)."""
+    #Các cặp thiết bị → phụ kiện có lift cao nhất (n=None: lấy tất cả cặp đủ điều kiện).
     r = luat[(luat["vai_tro_a"] == "device") & (luat["vai_tro_b"] == "accessory") & (luat["so_chung"] >= so_chung_toi_thieu)]
     r = r.sort_values("lift", ascending=False).reset_index(drop=True)
     return r if n is None else r.head(n)
 
 
 def cap_thuong_hieu_mua_kem(du_lieu, n=8):
-    """Cặp (thương hiệu thiết bị, thương hiệu phụ kiện) xuất hiện cùng trong một đơn nhiều nhất."""
+    #Cặp (thương hiệu thiết bị, thương hiệu phụ kiện) xuất hiện cùng trong một đơn nhiều nhất.
     ok = du_lieu[du_lieu["brand"] != "unknown"]
     tb = ok[ok["role"] == "device"][["order_id", "brand"]].drop_duplicates()
     pk = ok[ok["role"] == "accessory"][["order_id", "brand"]].drop_duplicates()
@@ -340,8 +330,7 @@ def cap_thuong_hieu_mua_kem(du_lieu, n=8):
 
 
 def chien_luoc_theo_nhom(du_lieu, rfm, luat, ty_le_toi_thieu=0.03):
-    """Với mỗi nhóm RFM: (1) loại thiết bị nhiều khách của nhóm từng mua nhất;
-    (2) combo có lift cao nhất trong số các thiết bị mà ít nhất 3% khách của nhóm từng mua."""
+    #Với mỗi nhóm RFM: (1) loại thiết bị nhiều khách của nhóm từng mua nhất;(2) combo có lift cao nhất trong số các thiết bị mà ít nhất 3% khách của nhóm từng mua.
     tb = du_lieu[du_lieu["role"] == "device"][["user_id", "item_type"]].drop_duplicates()
     tb["nhom"] = tb["user_id"].map(rfm["nhom"])
     luat_manh = luat[(luat["vai_tro_a"] == "device") & (luat["vai_tro_b"] == "accessory")
@@ -366,7 +355,7 @@ def chien_luoc_theo_nhom(du_lieu, rfm, luat, ty_le_toi_thieu=0.03):
 
 
 def tom_tat_nguy_co(bang):
-    """Theo mức nguy cơ: số khách, tổng chi lịch sử (triệu USD) và (nếu có) tỷ lệ quay lại thật."""
+    #Theo mức nguy cơ: số khách, tổng chi lịch sử (triệu USD) và (nếu có) tỷ lệ quay lại thật.
     g = bang.groupby("muc_nguy_co").agg(so_khach=("M", "size"), tong_chi=("M", "sum"))
     g["tong_chi"] = g["tong_chi"] / 1e6
     if "quay_lai" in bang.columns:
@@ -375,19 +364,17 @@ def tom_tat_nguy_co(bang):
 
 
 def phan_bo_nguy_co_theo_nhom(bang):
-    """Tỷ lệ (%) khách ở từng mức nguy cơ bên trong mỗi nhóm RFM."""
+    #Tỷ lệ (%) khách ở từng mức nguy cơ bên trong mỗi nhóm RFM.
     t = pd.crosstab(bang["nhom"], bang["muc_nguy_co"], normalize="index") * 100
     return t.reindex(index=THU_TU_NHOM, columns=["THẤP", "CAO"]).fillna(0)
 
 
 def he_so_mo_hinh(ket_qua):
-    """Hệ số của mô hình logistic (đã chuẩn hóa) cho log(R), log(F), log(M)."""
+    #Hệ số của mô hình logistic (đã chuẩn hóa) cho log(R), log(F), log(M).
     return pd.Series(ket_qua["mo_hinh"].coef_[0], index=["R (lâu chưa mua)", "F (số đơn)", "M (tổng chi)"])
 
 
-# =================================================================
-# HÀM GIAO DIỆN DÙNG CHUNG (bảng màu, định dạng số, thẻ HTML) – không cần streamlit
-# =================================================================
+# HÀM GIAO DIỆN DÙNG CHUNG (bảng màu, định dạng số, thẻ HTML) 
 MAU_THE = {"cam": ("#FFA37A", "#FF6B5B"), "tim": ("#B197FC", "#7C5CFC"), "xanh_la": ("#A9DB63", "#5FB236"),
            "xanh_duong": ("#5BC8FA", "#2563EB"), "hong": ("#FF8DB8", "#F43F5E"), "ngoc": ("#3CDDC8", "#0E9F8E")}
 MAU_NHOM = {"Trung thành": "#16A34A", "Tiềm năng": "#2563EB", "Có nguy cơ rời bỏ": "#F59E0B", "Lâu chưa quay lại": "#EF4444"}
@@ -399,33 +386,33 @@ BANG_MAU = ["#1D4ED8", "#38BDF8", "#F59E0B", "#10B981", "#EF4444", "#8B5CF6", "#
 
 
 def vn(x, so_le=0):
-    """Định dạng số kiểu Việt Nam: dấu chấm ngăn nghìn, dấu phẩy thập phân."""
+    #Định dạng số kiểu Việt Nam: dấu chấm ngăn nghìn, dấu phẩy thập phân.
     s = f"{x:,.{so_le}f}"
     return s.replace(",", "§").replace(".", ",").replace("§", ".")
 
 
 def the_kpi_html(nhan, gia_tri, ghi_chu, mau):
-    """Thẻ KPI có gradient. CSS của lớp 'the-kpi' nằm trong app.py. Không thụt đầu dòng để Markdown không hiểu nhầm là code."""
+    #Thẻ KPI có gradient. CSS của lớp 'the-kpi' nằm trong app.py. Không thụt đầu dòng để Markdown không hiểu nhầm là code.
     return (f'<div class="the-kpi kpi-{mau}">'
             f'<div class="the-kpi-nhan">{nhan}</div><div class="the-kpi-gia-tri">{gia_tri}</div>'
             f'<div class="the-kpi-ghi-chu">{ghi_chu}</div></div>')
 
 
 def tieu_de_khoi_html(tieu_de, phu_de=""):
-    """Tiêu đề nhỏ phía trên mỗi biểu đồ/khối."""
+    #Tiêu đề nhỏ phía trên mỗi biểu đồ/khối.
     p = f'<div class="khoi-phu-de">{phu_de}</div>' if phu_de else ""
     return f'<div class="khoi-tieu-de">{tieu_de}</div>{p}'
 
 
 def the_chien_luoc_html(tieu_de, mau_vien, dong):
-    """Thẻ chiến lược gọn: tiêu đề + vài dòng (mỗi dòng là một chuỗi HTML ngắn)."""
+    #Thẻ chiến lược gọn: tiêu đề + vài dòng (mỗi dòng là một chuỗi HTML ngắn).
     noi_dung = "".join(f'<div class="the-cl-dong">{d}</div>' for d in dong)
     return (f'<div class="the-cl" style="border-top:4px solid {mau_vien};">'
             f'<div class="the-cl-tieu-de" style="color: {mau_vien};">{tieu_de}</div>{noi_dung}</div>')
 
 
 def dinh_dang_bieu_do(ax, luoi="y"):
-    """Làm gọn biểu đồ matplotlib: bỏ khung thừa, lưới nhạt, chữ xám."""
+    #Làm gọn biểu đồ matplotlib: bỏ khung thừa, lưới nhạt, chữ xám.
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
     for s in ("left", "bottom"):
