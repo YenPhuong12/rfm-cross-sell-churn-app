@@ -1,4 +1,4 @@
-"""TAB 4 – DỰ BÁO NGUY CƠ RỜI BỎ (trên giao diện chỉ có số tổng hợp; danh sách khách chỉ có trong file CSV)."""
+#TAB 4 – DỰ BÁO NGUY CƠ RỜI BỎ.
 import numpy as np
 import streamlit as st
 import matplotlib.pyplot as plt
@@ -10,7 +10,7 @@ TEN_MUC = {"THẤP": "Quay lại cao hơn", "CAO": "Quay lại thấp"}
 
 
 def khung():
-    """Khung trắng bo góc chứa một biểu đồ."""
+    #Khung trắng bo góc chứa một biểu đồ.
     try:
         return st.container(border=True)
     except TypeError:
@@ -18,7 +18,7 @@ def khung():
 
 
 def khoi_tai_danh_sach(rfm, bang_hien_tai):
-    """Khối nổi bật dưới hàng thẻ KPI: số tổng hợp + nút tải CSV (luôn theo mốc hiện tại)."""
+    #Khối nổi bật dưới hàng thẻ KPI: số tổng hợp + nút tải CSV.
     phan_tram = st.slider("Tỷ lệ khách ưu tiên trong nhóm CAO (%)", 5, 100, 10, step=5)
     ds = danh_sach_nguy_co_cao(bang_hien_tai, rfm, phan_tram / 100)
     st.markdown(
@@ -48,7 +48,7 @@ def hien_thi(rfm, kq, bang_hien_tai):
     bang = kq["bang"] if kiem_chung else bang_hien_tai
     ts = tom_tat_nguy_co(bang)
     tong_khach, tong_chi = ts["so_khach"].sum(), ts["tong_chi"].sum()
-    # ---------------- Hàng thẻ KPI ----------------
+    #Hàng thẻ KPI
     if kiem_chung:
         t3 = ("Quay lại thật: cao hơn / thấp", f"{vn(ts.loc['THẤP', 'ty_le_quay_lai'] * 100, 1)}% / {vn(ts.loc['CAO', 'ty_le_quay_lai'] * 100, 1)}%", "So sánh hai nhóm sau 30/09", "xanh_la")
     else:
@@ -59,9 +59,9 @@ def hien_thi(rfm, kq, bang_hien_tai):
            ("Chất lượng mô hình (ROC-AUC)", vn(kq["auc"], 2), "Mức đoán ngẫu nhiên là 0,50", "xanh_duong")]
     for cot, (nhan, gia_tri, ghi_chu, mau) in zip(st.columns(4), the):
         cot.markdown(the_kpi_html(nhan, gia_tri, ghi_chu, mau), unsafe_allow_html=True)
-    # ---------------- Khối khách cần chăm sóc (ngay dưới 4 thẻ) ----------------
+    #Khối khách cần chăm sóc (ngay dưới 4 thẻ)
     khoi_tai_danh_sach(rfm, bang_hien_tai)
-    # ---------------- Hàng 1: tỷ lệ quay lại / số khách + ROC ----------------
+    #Hàng 1: tỷ lệ quay lại / số khách + ROC
     a, b = st.columns(2)
     with a, khung():
         if kiem_chung:
@@ -89,7 +89,7 @@ def hien_thi(rfm, kq, bang_hien_tai):
         ax.legend(frameon=False, fontsize=9, loc="lower right")
         st.pyplot(fig)
         plt.close(fig)
-    # ---------------- Hàng 2: phân bố xác suất + chi tiêu lịch sử theo mức ----------------
+    #Hàng 2: phân bố xác suất + chi tiêu lịch sử theo mức
     a, b = st.columns(2)
     with a, khung():
         st.markdown(tieu_de_khoi_html("Phân bố xác suất quay lại", "Số khách theo xác suất (%), tô màu theo mức nguy cơ"), unsafe_allow_html=True)
@@ -112,7 +112,7 @@ def hien_thi(rfm, kq, bang_hien_tai):
         dinh_dang_bieu_do(ax)
         st.pyplot(fig)
         plt.close(fig)
-    # ---------------- Hàng 3: mức nguy cơ theo phân khúc + hệ số mô hình ----------------
+    #Hàng 3: mức nguy cơ theo phân khúc + hệ số mô hình
     a, b = st.columns([3, 2])
     with a, khung():
         st.markdown(tieu_de_khoi_html("Mức nguy cơ trong từng phân khúc RFM", "Cho thấy mô hình và luật RFM nhất quán với nhau đến đâu (%)"), unsafe_allow_html=True)
@@ -143,7 +143,7 @@ def hien_thi(rfm, kq, bang_hien_tai):
         dinh_dang_bieu_do(ax, "x")
         st.pyplot(fig)
         plt.close(fig)
-    # ---------------- Thẻ đọc kết quả ----------------
+    #Thẻ đọc kết quả
     c1, c2, c3 = st.columns(3)
     c1.markdown(the_chien_luoc_html("Cách đọc kết quả", "#2563EB",
                 ["Mô hình xếp khách theo khả năng quay lại trong 52 ngày; dùng để <b>chọn nhóm ưu tiên</b>, không dự đoán chính xác từng người.",
