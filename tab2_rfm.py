@@ -1,4 +1,4 @@
-"""TAB 2 – PHÂN KHÚC RFM VÀ CẢNH BÁO RỜI BỎ (cấp vĩ mô: không hiển thị từng khách hàng)."""
+#TAB 2 – PHÂN KHÚC RFM VÀ CẢNH BÁO RỜI BỎ.
 import numpy as np
 import streamlit as st
 import matplotlib.pyplot as plt
@@ -8,7 +8,7 @@ from ham_chung import (THU_TU_NHOM, GOI_Y_CHAM_SOC, tom_tat_phan_khuc, phan_bo_c
                         MAU_NHOM, MAU_CANH_BAO)
 MAU_THE_NHOM = {"Trung thành": "xanh_la", "Tiềm năng": "xanh_duong", "Có nguy cơ rời bỏ": "cam", "Lâu chưa quay lại": "hong"}
 def khung():
-    """Khung trắng bo góc chứa một biểu đồ."""
+    #Khung trắng bo góc chứa một biểu đồ.
     try:
         return st.container(border=True)
     except TypeError:
@@ -20,14 +20,14 @@ def hien_thi(df, rfm, luat):
     tk = tom_tat_phan_khuc(rfm)
     vip = int((rfm["nhom_chi_tiet"] == "VIP").sum())
     cb = tom_tat_canh_bao(rfm)
-    # ---------------- Thẻ KPI: 4 nhóm RFM + VIP ----------------
+    #Thẻ KPI: 4 nhóm RFM + VIP
     cot = st.columns(4)
     for c, nhom in zip(cot[:4], THU_TU_NHOM):
         c.markdown(the_kpi_html(nhom, f"{vn(tk.loc[nhom, 'so_khach'])} khách",
                                 f"{vn(tk.loc[nhom, 'ty_trong_khach'], 1)}% khách · {vn(tk.loc[nhom, 'ty_trong_doanh_thu'], 1)}% doanh thu",
                                 MAU_THE_NHOM[nhom]), unsafe_allow_html=True)
     st.caption(f"Trong đó VIP (nhóm con của Trung thành): {vn(vip)} khách")
-    # ---------------- Hàng 1: tỷ trọng khách/doanh thu + cảnh báo ----------------
+    #Hàng 1: tỷ trọng khách/doanh thu + cảnh báo
     a, b = st.columns(2)
     with a, khung():
         st.markdown(tieu_de_khoi_html("Tỷ trọng khách và doanh thu theo phân khúc", "Phân khúc nhỏ nhưng chiếm doanh thu lớn là nhóm cần bảo vệ trước"), unsafe_allow_html=True)
@@ -71,7 +71,7 @@ def hien_thi(df, rfm, luat):
             ax.legend(phan, THU_TU_NHOM, frameon=False, fontsize=8, loc="center left", bbox_to_anchor=(1, 0.5))
             st.pyplot(fig)
             plt.close(fig)
-    # ---------------- Hàng 2: điểm R/F/M + kiểm chứng ----------------
+    #Hàng 2: điểm R/F/M + kiểm chứng
     a, b = st.columns([3, 2])
     with a, khung():
         st.markdown(tieu_de_khoi_html("Chỉ số trung bình theo phân khúc", "R: số ngày chưa quay lại · F: số đơn · M: tổng chi (USD). Mỗi màu là một phân khúc"), unsafe_allow_html=True)
@@ -102,7 +102,7 @@ def hien_thi(df, rfm, luat):
         dinh_dang_bieu_do(ax)
         st.pyplot(fig)
         plt.close(fig)
-    # ---------------- Thẻ chiến lược chăm sóc và gợi ý mua kèm ----------------
+    #Thẻ chiến lược chăm sóc và gợi ý mua kèm
     st.markdown(tieu_de_khoi_html("Chiến lược chăm sóc và gợi ý mua kèm theo phân khúc", "Mỗi thẻ gồm hành động chăm sóc và combo nên đẩy cho nhóm"), unsafe_allow_html=True)
     cl = chien_luoc_theo_nhom(df, rfm, luat)
     for c, nhom in zip(st.columns(4), THU_TU_NHOM):
