@@ -1,6 +1,3 @@
-"""APP.PY – ghép 4 tab thành ứng dụng web. Chạy:   streamlit run app.py
-File này: (1) đặt cấu hình trang, (2) nhúng CSS, (3) đọc dữ liệu, huấn luyện mô hình MỘT lần, tính RFM/luật,
-(4) vẽ thanh tiêu đề và ghép 4 tab."""
 import os
 import streamlit as st
 from ham_chung import (MAU_THE, tai_du_lieu, tinh_rfm, tinh_luat, vn, huan_luyen_du_bao,
@@ -9,7 +6,6 @@ import tab1_dashboard, tab2_rfm, tab3_mua_kem, tab4_du_bao
 
 st.set_page_config(page_title="Phân tích thiết bị - phụ kiện văn phòng", page_icon="📊", layout="wide")
 
-# CSS: nền sáng, thanh tiêu đề xanh ngọc, thẻ KPI gradient bo góc, khung biểu đồ trắng đổ bóng nhẹ
 CSS = """<style>
 .stApp { background: #F4F6F9; }
 .block-container { padding-top: 1.1rem; padding-bottom: 2rem; max-width: 1500px; }
@@ -63,7 +59,6 @@ CSS = CSS.replace("</style>", "".join(f".kpi-{k} {{ background: linear-gradient(
 st.markdown(CSS, unsafe_allow_html=True)
 
 
-# Đọc và tính toán MỘT lần, lưu vào bộ nhớ đệm
 @st.cache_data
 def nap_du_lieu():
     return tai_du_lieu()                # đọc kz_office_clean.csv
@@ -71,7 +66,6 @@ def nap_du_lieu():
 
 @st.cache_resource
 def nap_mo_hinh():
-    """Nơi DUY NHẤT huấn luyện mô hình. Trả về (kết quả tại mốc 30/09, bảng chấm điểm tại 21/11)."""
     d = nap_du_lieu()
     kq = huan_luyen_du_bao(d)
     return kq, cham_diem_moc_moi(d, kq)
@@ -97,7 +91,7 @@ except (FileNotFoundError, ValueError) as e:
 except ImportError:
     st.error("Thiếu thư viện scikit-learn. Cài bằng lệnh: pip install scikit-learn")
     st.stop()
-
+  
 # Thanh tiêu đề
 st.markdown(
     '<div class="thanh-tren"><div>'
