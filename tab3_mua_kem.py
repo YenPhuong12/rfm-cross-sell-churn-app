@@ -1,4 +1,4 @@
-"""TAB 3 – GỢI Ý MUA KÈM (theo nhóm hàng và thương hiệu, không lộ khách hàng)."""
+#TAB 3 – GỢI Ý MUA KÈM (theo nhóm hàng và thương hiệu).
 import numpy as np
 import streamlit as st
 import matplotlib.pyplot as plt
@@ -7,7 +7,7 @@ from ham_chung import (tinh_luat, ma_tran_mua_kem, combo_manh_nhat, cap_thuong_h
 
 
 def khung():
-    """Khung trắng bo góc chứa một biểu đồ."""
+    #Khung trắng bo góc chứa một biểu đồ.
     try:
         return st.container(border=True)
     except TypeError:
@@ -15,7 +15,7 @@ def khung():
 
 
 def hien_bang(bang):
-    """Hiển thị bảng full chiều rộng, ẩn cột chỉ số."""
+    #Hiển thị bảng full chiều rộng, ẩn cột chỉ số.
     try:
         st.dataframe(bang, hide_index=True, width="stretch")
     except Exception:
@@ -42,7 +42,7 @@ def hien_thi(df, luat):
     if len(tat_ca) == 0:
         st.warning("Chưa đủ dữ liệu mua kèm.")
         return
-    # ---------------- Số liệu nền ----------------
+    #Số liệu nền
     vai_tro = df.groupby("order_id")["role"].agg(lambda s: {"device", "accessory"} <= set(s))
     so_don_ca_hai, so_don = int(vai_tro.sum()), len(vai_tro)
     combo = tat_ca.head(8)
@@ -52,14 +52,14 @@ def hien_thi(df, luat):
     so_danh_gia = hit.attrs["so_khach_danh_gia"]
     hit_luat = hit.loc["Luật mua kèm (confidence)", "hit@3"]
     hit_pho_bien = hit.loc["Phổ biến nhất", "hit@3"]
-    # ---------------- Hàng thẻ KPI ----------------
+    #Hàng thẻ KPI
     the = [("Đơn có cả thiết bị và phụ kiện", f"{vn(so_don_ca_hai / so_don * 100, 1)}%", f"{vn(so_don_ca_hai)} / {vn(so_don)} đơn: còn nhiều dư địa bán kèm", "xanh_duong"),
            ("Cặp mua kèm liên quan mạnh", f"{so_cap_manh} cặp", "Thiết bị → phụ kiện có lift ≥ 1,5", "tim"),
            ("Cặp lift cao nhất", f"{tot_nhat['item_type_a']} → {tot_nhat['item_type_b']}", f"Lift {vn(tot_nhat['lift'], 2)} · {vn(tot_nhat['confidence'] * 100)}% {don_vi} có {tot_nhat['item_type_a']} mua thêm", "xanh_la"),
            ("Kiểm tra gợi ý (hit@3)", vn(hit_luat, 2) if so_danh_gia else "—", f"Gợi ý phổ biến: {vn(hit_pho_bien, 2)}" if so_danh_gia else "Chưa đủ dữ liệu", "cam")]
     for cot, (nhan, gia_tri, ghi_chu, mau) in zip(st.columns(4), the):
         cot.markdown(the_kpi_html(nhan, gia_tri, ghi_chu, mau), unsafe_allow_html=True)
-    # ---------------- Hàng 1: ma trận + combo mạnh nhất ----------------
+    #Hàng 1: ma trận + combo mạnh nhất
     a, b = st.columns([3, 2])
     with a, khung():
         st.markdown(tieu_de_khoi_html("Ma trận thiết bị chính × phụ kiện", f"Ô ghi: % {don_vi} có thiết bị cũng mua phụ kiện · hệ số lift (×). Lift > 1: đi cùng nhau nhiều hơn ngẫu nhiên"), unsafe_allow_html=True)
@@ -94,7 +94,7 @@ def hien_thi(df, luat):
         dinh_dang_bieu_do(ax, "x")
         st.pyplot(fig)
         plt.close(fig)
-    # ---------------- Hàng 2: chọn nhóm thiết bị + cặp thương hiệu ----------------
+    #Hàng 2: chọn nhóm thiết bị + cặp thương hiệu
     a, b = st.columns(2)
     with a, khung():
         st.markdown(tieu_de_khoi_html("Gợi ý phụ kiện theo nhóm thiết bị", "Chọn một nhóm thiết bị để xem phụ kiện nên bán kèm"), unsafe_allow_html=True)
@@ -133,7 +133,7 @@ def hien_thi(df, luat):
             dinh_dang_bieu_do(ax, "x")
             st.pyplot(fig)
             plt.close(fig)
-    # ---------------- Hàng 3: đánh giá gợi ý + thẻ chiến lược ----------------
+    #Hàng 3: đánh giá gợi ý + thẻ chiến lược
     a, b = st.columns([2, 3])
     with a, khung():
         st.markdown(tieu_de_khoi_html("Đánh giá cách gợi ý (hit@3)", "Tỷ lệ gợi ý trúng khi kiểm tra theo thời gian (học đến 30/09, kiểm tra sau đó; tính theo khách)"), unsafe_allow_html=True)
